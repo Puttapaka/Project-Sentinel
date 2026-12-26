@@ -1,42 +1,44 @@
-import { useEffect, useRef } from "react";
-import { init, use } from "echarts/core";
-import { LineChart } from "echarts/charts";
-import { TooltipComponent, GridComponent } from "echarts/components";
-import { CanvasRenderer } from "echarts/renderers";
-use([LineChart, TooltipComponent, GridComponent, CanvasRenderer]);
-export default function Chart({
-  series,
-}: {
-  series: [number, number | null][];
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const chart = init(ref.current);
-    chart.setOption({
-      tooltip: { trigger: "axis", renderMode: "richText" },
-      grid: { top: 12, left: 50, right: 30, bottom: 34 },
-      xAxis: { type: "time" },
-      yAxis: {
-        type: "value",
-        splitLine: { lineStyle: { color: "#80809033" } },
-      },
-      series: [
-        {
-          type: "line",
-          name: "Response (ms)",
-          data: series.map(([t, v]) => [t * 1000, v]),
-          showSymbol: series.length < 10,
-          color: "#ec552d",
-          areaStyle: { opacity: 0.12 },
-        },
-      ],
-    });
-    const obs = new ResizeObserver(() => chart.resize());
-    obs.observe(ref.current!);
-    return () => {
-      obs.disconnect();
-      chart.dispose();
-    };
-  }, [series]);
-  return <div ref={ref} style={{ height: 210 }} />;
+import { useState } from "react";
+import { ms, when, type Sample } from "./data";
+
+/** Response times for one service, with failures marked and readings on hover. */
+export default function Chart({ series, threshold }: { series: Sample[]; threshold: number }) {
+  const [at, point] = useState<number | null>(null);
+  if (series.length < 2) return <p className="quiet">The chart appears after two checks in this range.</p>;
+  const W = 600, H = 170, top = Math.max(...series.map((s) => s[1] ?? 0), 100) * 1.12;
+  const x = (i: number) => (i / (series.length - 1)) * W, y = (v: number) => H - (v / top) * H;
+  let line = "", pen = false;
+  series.forEach(([, v], i) => {
+    if (v == null) return void (pen = false);
+    line += `${pen ? "L" : "M"}${x(i).toFixed(1)} ${y(v).toFixed(1)}`;
+    pen = true;
+  });
+  const now = series[at ?? series.length - 1];
+  return (
+    <figure className="chart">
+      <figcaption>
+        <b>{now[2] === "Down" ? "Down" : ms(now[1])}</b> {when(now[0])}
+      </figcaption>
+      <svg
+        viewBox={`0 0 ${W} ${H}`}
+        preserveAspectRatio="none"
+        role="img"
+        aria-label={`Response times from ${when(series[0][0])} to ${when(series.at(-1)![0])}`}
+        onPointerMove={(e) => {
+          const b = e.currentTarget.getBoundingClientRect();
+          point(Math.max(0, Math.min(series.length - 1, Math.round(((e.clientX - b.left) / b.width) * (series.length - 1)))));
+        }}
+        onPointerLeave={() => point(null)}
+      >
+        {threshold < top && <line className="limit" x1="0" x2={W} y1={y(threshold)} y2={y(threshold)} />}
+        {series.map((s, i) => s[2] === "Down" && <rect key={i} className="fail" x={x(i) - 1.5} width="3" y="0" height={H} />)}
+        <path d={line} />
+        {at != null && <line className="cursor" x1={x(at)} x2={x(at)} y1="0" y2={H} />}
+      </svg>
+      <div className="ends">
+        <span>{when(series[0][0])}</span>
+        <span>{when(series.at(-1)![0])}</span>
+      </div>
+    </figure>
+  );
 }

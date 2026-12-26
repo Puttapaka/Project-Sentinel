@@ -4,9 +4,11 @@
 
 Track ten Microsoft web endpoints from your own network. Review response times, investigate failures, and compare local results with public probes in eight countries.
 
-![Dashboard with service health, a response time plot and service index](docs/dashboard.png)
+![Earth surrounded by ten rings of response-time ticks, with service readings alongside](docs/dashboard.png)
 
-[Regions preview](docs/regions.png) · [Mobile preview](docs/mobile.png) · [Outage preview with test data](docs/outage-example.png) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+[Analytics](docs/analytics.png) · [Regions](docs/regions.png) · [Mobile](docs/mobile.png) · [Outage](docs/outage-example.png) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+
+These previews use sample history.
 
 ## Start locally
 
@@ -20,38 +22,31 @@ The first launch needs internet access to install dependencies and build the UI.
 
 With Docker and a recent Compose v2 you can instead run `docker compose up --build -d`. Use `docker compose down` to stop. Docker stores history in a named volume and checks from inside the container. Native Mac alerts require the native launcher.
 
-## Service console
+## The world
 
-The Three.js console shows one key per service. Hover or focus a key to read its measurement. Select it for details. The same keys move between a grid on Overview, a relative latency profile on Analytics, two arcs around a wireframe globe on Regions and an incident ruler on Incidents. Analytics uses square-root scaling. The ruler follows service order and its ticks grow with the number of incidents started in range, up to five. Reduced motion skips the morph. A keyboard-accessible HTML layout takes over without WebGL2.
+Every page is a view of one Three.js scene.
 
-The first failed check changes the console immediately. Amber indicates a slow response. Red indicates an unreachable endpoint. A second consecutive failure in the same state opens an incident and starts the incident timer. If measurements stop, a pending state preserves the open incident. A successful check closes it and briefly shows recovery. The simulation control previews these visual changes without writing artificial measurements or incidents.
+- **The planet** is Earth, lit by the sun's current position. On Regions a beam marks each country with a public probe, and taller beams are slower.
+- **The rings** are the ten services, each in its own colour. Every tick is a check, newest at the bright end. Taller ticks are slower, on a square-root scale up to 4 seconds. Ranges with more than 160 checks are grouped, and each tick shows the worst check in its group.
+- **A failure** drains the colour from the healthy rings, so only the problem stays lit. Orange is slow and red is down.
 
-Choose **Replay checks** from a recorded incident to review samples around the event. Play or scrub through the recording, then select a service to follow it. Replays use retained local samples and can include up to three minutes before confirmation and 90 seconds after closure. They never change the live monitor.
+Drag to look around and double-click to reset the view. The panels carry the same readings as the scene for keyboard and screen reader use, and take over when WebGL isn't available. With reduced motion, views change without animation.
 
 ## Explore
 
-- **Overview** shows the latest round. Click any row for a latency chart, HTTP evidence, incidents, alert preference and link to the service. The expand icon opens fullscreen command center mode. The availability strip shows the worst state in each of 48 time intervals. Pale bars indicate no observations.
-- **Analytics** compares means, P95, P99 and sampled availability over one hour, one day, a week or 30 days. Hover over the 48 heatmap cells for the worst state per interval. Charts downsample long ranges. Percentiles use all timed samples.
-- **Regions** measures the selected Microsoft endpoint from eight countries using [Globalping](https://globalping.io/). Select a service from the menu, then a country to compare the public probe with this device. The globe highlights the selected location with an orange ring. The Globalping link opens the source record.
-- **Incidents** shows open incidents and recent transitions. The UI uses the latest 500 records. CSV export includes all records with Unix timestamps.
-- **Settings** lets you change the latency threshold, quiet hours and alert cooldown. Simulate an outage or slowdown to preview a state change. The simulation affects the displayed status across clients until ended or restarted. Real probes continue to drive history, incidents and alerts.
+- **Overview** lists each service with its latest reading. Choose one for its chart, percentiles, alert switch and recent incidents. The full screen button leaves only the headline and the scene, for a wall display.
+- **Analytics** looks straight down so the rings line up as a chart. Drag the slider to look back; the table shows the readings from that moment. Strips show the worst check in each of 48 periods.
+- **Regions** opens the selected service from eight countries using [Globalping](https://globalping.io/) and compares it with this device.
+- **Incidents** lists what failed, when and for how long. **Replay** plays back every service around the event, from up to three minutes before to 90 seconds after. CSV export includes every record.
+- **Settings** covers the slow threshold, repeat alerts, quiet hours and notifications. **Simulate outage** previews a failure for everyone viewing the monitor until you end it. Real checks, history and alerts carry on.
 
-## Explore the 3D response history
-
-In Analytics, the Three.js surface shows up to 36 recent chart samples. Services run left to right in index order, with the newest measurements at the front. Height uses a square-root scale. Numbered points are measurements and the mesh between them is interpolated. A fresh installation needs at least two rounds to form a surface.
-
-- Drag to turn the plot. Focus a numbered point and use the arrow keys to rotate with the keyboard.
-- Scrub the timeline to highlight an earlier sample in orange. **Go live** returns to the newest reading. The service table and summary stay live.
-- Hover over a service row or a point to see its value for the selected sample. Click the point or press Enter for service details.
-- Expand the plot for closer inspection. Reset restores the camera and live sample.
-
-The plot renders on demand. When WebGL2 is unavailable the browser uses an interactive SVG projection.
+The first failed check changes the display immediately. A second in a row opens an incident, and a healthy check closes it.
 
 ## Interpret the data
 
 FastAPI checks ten public HTTPS URLs concurrently at startup and 60 seconds after each round. Latency measures time to response headers, including connection setup. Successful responses and redirects indicate reachability. A slow response exceeds the configured threshold. A server error or transport failure indicates an unreachable endpoint. HTTP 4xx responses are unknown. If every connection fails, the whole round becomes unknown. Data older than 150 seconds is stale.
 
-The first bad sample changes the row immediately. Two consecutive samples in the same failing state open an incident. A healthy response closes it. Uptime is the percentage of known samples that were reachable, including slow responses. The dashboard averages service percentages with observations. Empty periods and unknown results are excluded. A new installation has limited history even if the selector says 24 hours. SQLite retains up to 30 days of samples. Incidents and preferences persist separately.
+Two consecutive samples in the same failing state open an incident. A healthy response closes it. Uptime is the percentage of known samples that were reachable, including slow responses. The dashboard averages service percentages with observations. Empty periods and unknown results are excluded. A new installation has limited history even if the selector says 24 hours. SQLite retains up to 30 days of samples. Incidents and preferences persist separately.
 
 These checks cannot verify authenticated workflows such as sending a Teams message or prove a global outage. Compare the same endpoint across locations and review tenant health before drawing conclusions. The dashboard uses server-sent events with periodic refresh. It needs a running backend, so GitHub Pages alone cannot serve the monitor.
 
@@ -94,7 +89,7 @@ On the remote host run `python -m backend.agent` from the project root with the 
 
 - **No measurements** — check connectivity, DNS, firewall and certificate trust from the host running the backend. Inspect the service detail for the response or error.
 - **Port busy** — try `PORT=8001 ./run.sh`.
-- **Missing globe** — enable WebGL 2 or use the flat map.
-- **Development** — the React and TypeScript UI uses Vite, Tailwind, Radix Dialog, TanStack Query, Motion, Phosphor, ECharts and React Three Fiber. The globe uses world-atlas land geometry. Geist and IBM Plex Mono are served locally. The previous version remains available at commit 41301b3. Its server.py, static assets and ignored history.json are independent of v2.
+- **No 3D scene** — enable WebGL 2 in the browser. The panels work without it.
+- **Development** — the React and TypeScript UI uses Vite, Radix Dialog, TanStack Query, Phosphor icons and Three.js. Land outlines come from world-atlas. Geist is served locally. The previous version remains available at commit 41301b3. Its server.py, static assets and ignored history.json are independent of v2.
 
 Independent project. Microsoft and its product names belong to their respective owners. Service icons are illustrative.

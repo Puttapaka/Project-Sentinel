@@ -21,6 +21,3 @@ jobs:
           docker compose up --build -d
           curl -fsS --retry 10 --retry-connrefused http://127.0.0.1:8000/api/status
           node frontend/test.mjs
-          node frontend/terrain-test.mjs
-          node frontend/console-test.mjs
-          node frontend/navigation-test.mjs

@@ -355,6 +355,19 @@ async def replay(incident_id: int):
     return frames
 
 
+def condense(history, limit=500):
+    """Shorten long ranges but keep the worst check of each group visible."""
+    count = min(limit, len(history))
+    rank = ["Up", "Unknown", "Slow", "Down"].index
+    return [
+        max(
+            history[i * len(history) // count : (i + 1) * len(history) // count],
+            key=lambda r: (rank(r["state"]), r["ms"] or 0),
+        )
+        for i in range(count)
+    ]
+
+
 @app.get("/api/status")
 async def status(hours: int = 24):
     if hours not in (1, 24, 168, 720):
@@ -378,10 +391,7 @@ async def status(hours: int = 24):
             dict(
                 **latest,
                 url="https://" + services[name],
-                series=[
-                    [r["t"], r["ms"]]
-                    for r in history[:: -max(1, math.ceil(len(history) / 500))][::-1]
-                ],
+                series=[[r["t"], r["ms"], r["state"]] for r in condense(history)],
                 heat=[
                     min(bucket, key=["Down", "Slow", "Unknown", "Up"].index)
                     if bucket
