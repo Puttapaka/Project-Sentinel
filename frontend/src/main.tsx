@@ -1,7 +1,7 @@
 import { createRoot } from "react-dom/client";
-import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
-import { CornersIn, CornersOut, Gear, Moon, Sun, X } from "@phosphor-icons/react";
+import { ArrowLeft, CornersIn, CornersOut, Gear, Moon, Sun, X } from "@phosphor-icons/react";
 import * as Dialog from "@radix-ui/react-dialog";
 import "@fontsource-variable/geist";
 import "./style.css";
@@ -41,6 +41,7 @@ function App() {
   const [modal, show] = useState("");
   const [hours, setHours] = useState(() => (RANGES.some(([h]) => h === Number(store.get("range"))) ? Number(store.get("range")) : 168));
   const [region, setRegion] = useState("India"), [target, setTarget] = useState("Teams");
+  const [tracked, setTracked] = useState(""), [origin, setOrigin] = useState<Page>("Overview");
   const [focus, setFocus] = useState(""), [scrub, setScrub] = useState<number | null>(null);
   const [light, setLight] = useState(store.get("sentinelTheme") === "light");
   const [wide, setWide] = useState(false), [busy, setBusy] = useState(false), [error, warn] = useState("");
@@ -95,7 +96,7 @@ function App() {
         store.get(key) !== value && Date.now() / 1000 - Number(value) < 90 &&
         (i.end || Date.now() - Number(store.get("last" + i.name) || 0) > cooldown * 60000)
       ) {
-        new Notification(i.end ? `${i.name} is back up` : `${i.name} is ${i.state.toLowerCase()}`, { body: i.detail });
+        new Notification(i.end ? `${i.name} is reachable again` : `${i.name} is ${i.state.toLowerCase()}`, { body: i.detail });
         store.set("last" + i.name, String(Date.now()));
       }
       store.set(key, value);
@@ -137,10 +138,32 @@ function App() {
     }
   }
   const nav = (p: Page) => {
-    go(p); setFocus(""); setScrub(null); show("");
+    go(p); setTracked(""); setFocus(""); setScrub(null); show("");
     panel.current?.scrollTo(0, 0);
     window.scrollTo(0, 0);
   };
+  // Choosing a service anywhere flies to its satellite and opens its details alongside
+  const track = (name: string) => {
+    if (name === tracked) return;
+    if (!tracked) setOrigin(page);
+    if (page !== "Overview") nav("Overview");
+    show(""); setFocus(""); setTracked(name);
+    panel.current?.scrollTo(0, 0);
+    if (innerWidth <= 1100) window.scrollTo(0, 0);
+  };
+  // Move the keyboard to the details without scrolling the scene away
+  const arrive = useCallback((el: HTMLButtonElement | null) => el?.focus({ preventScroll: true }), []);
+  const leave = () => {
+    const name = tracked;
+    nav(origin);
+    requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-row="${name}"]`)?.focus({ preventScroll: true }));
+  };
+  useEffect(() => {
+    if (!tracked || modal) return;
+    const key = (e: KeyboardEvent) => e.key === "Escape" && leave();
+    addEventListener("keydown", key);
+    return () => removeEventListener("keydown", key);
+  });
   const toggleWide = () => {
     if (wide) { setWide(false); if (document.fullscreenElement) void document.exitFullscreen(); return; }
     nav("Overview"); setWide(true);
@@ -167,14 +190,14 @@ function App() {
     : isError ? "Monitor disconnected"
     : stale ? "Waiting for a fresh check"
     : up < items.length ? (up ? `${items.length - up} services can’t be confirmed` : "This device looks offline")
-    : recovered ? `${recovered.name} is back up`
-    : "Everything is up";
+    : recovered ? `${recovered.name} is reachable again`
+    : `All ${items.length} services are reachable`;
   const subline = lead
     ? preview ? "This is a simulation. Real checks continue in the background."
       : `${lead.detail}. ${event ? `Open for ${lasted(now - event.start)}.` : "One more failed check opens an incident."}`
     : isError ? "Showing the last readings received. Reconnecting automatically."
     : stale ? "Checks run every minute while the monitor is running."
-    : `All ${items.length} services were checked from this device ${lasted(now - last)} ago.`;
+    : `Checked from this device ${lasted(now - last)} ago. Problems after sign-in won’t show here.`;
 
   const range = (
     <label className="pick">
@@ -205,9 +228,10 @@ function App() {
 
   // Readings at the scrubbed moment, or live
   const depth = Math.max(1, ...history.map((h) => h.length)), moment = scrub == null ? null : history[0]?.[scrub];
+  const momentText = !moment ? "Live" : moment.until ? `Off for ${lasted(moment.until - moment.t)}` : when(moment.t);
   const scrubbed = (i: number) => {
     const m = scrub == null ? null : history[i][scrub];
-    return !m ? "No data" : m.state === "Down" ? "Down" : ms(m.ms);
+    return !m || m.state === "Gap" ? "No data" : m.state === "Down" ? "Down" : ms(m.ms);
   };
 
   const uptime = mean(items.flatMap((i) => (i.uptime == null ? [] : [i.uptime])));
@@ -217,7 +241,7 @@ function App() {
   const agent = agents[region], place = readings[region], here = items.find((i) => i.name === target)!;
   const peak = Math.max(1, ...Object.values(readings).map((r) => r.ms ?? 0));
   const reachable = Object.values(readings).filter((r) => codeState(r.code) === "Up").length;
-  const selected = items.find((i) => i.name === modal);
+  const selected = items.find((i) => i.name === tracked);
   const settings = d.settings;
 
   const save = async (e: FormEvent<HTMLFormElement>) => {
@@ -231,11 +255,11 @@ function App() {
   };
 
   return (
-    <div className="app" data-mood={mood} data-page={page} data-wide={wide || undefined}>
+    <div className="app" data-mood={mood} data-page={page} data-wide={wide || undefined} data-tracked={tracked || undefined}>
       <Stage
         page={page} names={items.map((i) => i.name)} ticks={ticks} states={states} readings={items.map(reading)} beams={beams}
-        region={region} focus={focus} scrub={scrub} light={light} round={last}
-        onFocus={setFocus} onOpen={show} onRegion={setRegion}
+        region={region} focus={focus} follow={tracked} scrub={scrub} light={light} round={last}
+        onFocus={setFocus} onOpen={track} onRegion={setRegion}
       />
       <header>
         <button type="button" className="brand" onClick={() => nav("Overview")}>
@@ -265,7 +289,7 @@ function App() {
         <div className="actions">
           <button type="button" className="solid" disabled={busy} onClick={() => post("check")}>{busy ? "Checking" : "Check now"}</button>
           {sim ? <button type="button" className="line" onClick={() => post("simulate")}>End simulation</button>
-            : lead ? <button type="button" className="line" onClick={() => show(lead.name)}>See details</button>
+            : lead ? <button type="button" className="line" onClick={() => track(lead.name)}>See details</button>
             : <button type="button" className="line" onClick={() => show("Simulation")}>Simulate outage</button>}
           {lead && !sim && <button type="button" className="line" onClick={() => { setTarget(lead.name); nav("Regions"); }}>Check other countries</button>}
         </div>
@@ -273,16 +297,16 @@ function App() {
       </section>
 
       <dl className="figures">
-        <div><dt>Services up</dt><dd>{up}<small> of {items.length}</small></dd></div>
+        <div><dt>Services reachable</dt><dd>{up}<small> of {items.length}</small></dd></div>
         <div><dt>Average response</dt><dd>{typical == null ? "No data" : <>{Math.round(typical).toLocaleString()}<small> ms</small></>}</dd></div>
-        <div><dt>Uptime, {rangeName}</dt><dd>{uptime == null ? "No data" : <>{Number(uptime.toFixed(2))}<small>%</small></>}</dd></div>
+        <div><dt>Uptime while monitored</dt><dd>{uptime == null ? "No data" : <>{Number(uptime.toFixed(2))}<small>%</small></>}</dd></div>
       </dl>
 
       {(page === "Analytics" || page === "Incidents") && (
         <div className="scrubber">
-          <span>{moment ? when(moment.t) : "Live"}</span>
+          <span>{momentText}</span>
           <input
-            type="range" aria-label="Look back through checks" aria-valuetext={moment ? when(moment.t) : "Live"}
+            type="range" aria-label="Look back through checks" aria-valuetext={momentText}
             min="0" max={depth - 1} value={depth - 1 - (scrub ?? 0)}
             onChange={(e) => { const s = depth - 1 - Number(e.target.value); setScrub(s ? s : null); }}
           />
@@ -290,20 +314,52 @@ function App() {
         </div>
       )}
 
-      <aside className="panel" key={page} ref={panel} aria-label={page}>
-        {page === "Overview" && (
+      <aside className="panel" key={page + (tracked && "service")} ref={panel} aria-label={tracked || page}>
+        {selected && (
+              <>
+                <button type="button" className="back" ref={arrive} onClick={leave}><ArrowLeft />{origin === "Overview" ? "All services" : origin}</button>
+                <div className="hop" role="group" aria-label="Switch satellite">
+                  {items.map((i) => <button type="button" key={i.name} title={i.name} aria-label={i.name} aria-pressed={i.name === tracked} data-state={state(i)} onClick={() => track(i.name)}><AppIcon name={i.name} /></button>)}
+                </div>
+                <h2 className="name"><AppIcon name={tracked} />{tracked}</h2>
+                <p className="verdict" data-state={state(selected)}>
+                  <b>{WORD[state(selected)]}</b> {selected.name === sim ? "in a simulation. The readings below are real." : selected.detail}
+                </p>
+                {range}
+                <Chart series={selected.series} threshold={settings.threshold} />
+                <dl className="stats">
+                  <div><dt>Average</dt><dd>{ms(selected.avg)}</dd></div>
+                  <div><dt>P95</dt><dd>{ms(selected.p95)}</dd></div>
+                  <div><dt>P99</dt><dd>{ms(selected.p99)}</dd></div>
+                  <div><dt>Uptime</dt><dd>{pct(selected.uptime)}</dd></div>
+                </dl>
+                {sim && <button type="button" className="line" onClick={() => post("simulate")}>End simulation</button>}
+                <label className="switch">
+                  Alerts for {selected.name}
+                  <input type="checkbox" checked={!settings.muted.includes(tracked)} onChange={(e) => post("settings", { ...settings, muted: e.target.checked ? settings.muted.filter((n) => n !== tracked) : [...settings.muted, tracked] })} />
+                </label>
+                <div className="actions">
+                  <a className="solid" href={selected.url} target="_blank" rel="noreferrer">Open {selected.name}</a>
+                  <button type="button" className="line" disabled={busy} onClick={() => post("check")}>{busy ? "Checking" : "Check now"}</button>
+                  <button type="button" className="line" onClick={() => { setTarget(selected.name); nav("Regions"); }}>Check other countries</button>
+                </div>
+                <h3>Recent incidents</h3>
+                {incidents(d.incidents.filter((i) => i.name === tracked).slice(0, 3), "None recorded.")}
+              </>
+            )}
+        {page === "Overview" && !tracked && (
           <>
             <div className="head"><h2>Services</h2>{range}</div>
             <ul className="services">
               {[...items].sort((a, b) => Number(issues.includes(b)) - Number(issues.includes(a))).map((i) => (
                 <li key={i.name}>
-                  <button type="button" data-state={state(i)} data-on={focus === i.name || undefined} style={{ "--c": COLORS[i.name] } as React.CSSProperties} {...hover(i.name)} onClick={() => show(i.name)}>
+                  <button type="button" data-state={state(i)} data-on={focus === i.name || undefined} style={{ "--c": COLORS[i.name] } as React.CSSProperties} data-row={i.name} {...hover(i.name)} onClick={() => track(i.name)}>
                     <AppIcon name={i.name} /><b>{i.name}</b><Spark item={i} /><span>{reading(i)}</span>
                   </button>
                 </li>
               ))}
             </ul>
-            <p className="quiet key">Each ring is a service and each tick is a check. Taller ticks are slower.</p>
+            <p className="quiet key">Each satellite is a service, trailed by its latest checks. Taller ticks are slower, and flat, dim ones mark times the monitor was off. A service that goes down falls to Earth, then returns to orbit when it recovers.</p>
           </>
         )}
         {page === "Analytics" && (
@@ -314,7 +370,7 @@ function App() {
               {items.map((i, n) => (
                 <tbody key={i.name} data-state={state(i)} data-on={focus === i.name || undefined} style={{ "--c": COLORS[i.name] } as React.CSSProperties} onPointerEnter={() => setFocus(i.name)} onPointerLeave={() => setFocus("")}>
                   <tr>
-                    <th scope="row"><button type="button" onFocus={() => setFocus(i.name)} onBlur={() => setFocus("")} onClick={() => show(i.name)}><i className="swatch" />{i.name}</button></th>
+                    <th scope="row"><button type="button" data-row={i.name} onFocus={() => setFocus(i.name)} onBlur={() => setFocus("")} onClick={() => track(i.name)}><i className="swatch" />{i.name}</button></th>
                     <td>{(scrub == null ? reading(i) : scrubbed(n)).replace(" ms", "").replace("No data", "–")}</td>
                     <td>{i.avg?.toLocaleString() ?? "–"}</td><td>{i.p95?.toLocaleString() ?? "–"}</td><td>{i.p99?.toLocaleString() ?? "–"}</td>
                     <td>{i.uptime == null ? "–" : pct(i.uptime)}</td>
@@ -381,38 +437,13 @@ function App() {
       <Dialog.Root open={!!modal} onOpenChange={(o) => { if (!o) { show(""); warn(""); } }}>
         <Dialog.Portal>
           <Dialog.Overlay className="overlay" />
-          <Dialog.Content className={selected ? "sheet" : "dialog"} aria-describedby={undefined}>
+          <Dialog.Content className="dialog" aria-describedby={undefined}>
             <div className="head">
-              <Dialog.Title>{selected && <AppIcon name={modal} />}{modal === "Replay" ? `${review?.name} incident` : modal === "Simulation" ? "Simulate outage" : modal}</Dialog.Title>
+              <Dialog.Title>{modal === "Replay" ? `${review?.name} incident` : modal === "Simulation" ? "Simulate outage" : modal}</Dialog.Title>
               <Dialog.Close aria-label="Close"><X /></Dialog.Close>
             </div>
             {error && <p role="alert">{error}</p>}
             {modal === "Replay" && review && <Replay incident={d.incidents.find((i) => i.id === review.id) || review} names={items.map((i) => i.name)} />}
-            {selected && (
-              <>
-                <p className="verdict" data-state={state(selected)}>
-                  <b>{WORD[state(selected)]}</b> {selected.name === sim ? "in a simulation. The readings below are real." : selected.detail}
-                </p>
-                {range}
-                <Chart series={selected.series} threshold={settings.threshold} />
-                <dl className="stats">
-                  <div><dt>Average</dt><dd>{ms(selected.avg)}</dd></div>
-                  <div><dt>P95</dt><dd>{ms(selected.p95)}</dd></div>
-                  <div><dt>P99</dt><dd>{ms(selected.p99)}</dd></div>
-                  <div><dt>Uptime</dt><dd>{pct(selected.uptime)}</dd></div>
-                </dl>
-                <label className="switch">
-                  Alerts for {selected.name}
-                  <input type="checkbox" checked={!settings.muted.includes(modal)} onChange={(e) => post("settings", { ...settings, muted: e.target.checked ? settings.muted.filter((n) => n !== modal) : [...settings.muted, modal] })} />
-                </label>
-                <div className="actions">
-                  <a className="solid" href={selected.url} target="_blank" rel="noreferrer">Open {selected.name}</a>
-                  <button type="button" className="line" onClick={() => { setTarget(selected.name); nav("Regions"); }}>Check other countries</button>
-                </div>
-                <h3>Recent incidents</h3>
-                {incidents(d.incidents.filter((i) => i.name === modal).slice(0, 3), "None recorded.")}
-              </>
-            )}
             {modal === "Simulation" && (
               <form onSubmit={simulate}>
                 <p className="quiet">See how a failure looks. Real checks, history and alerts carry on as normal.</p>

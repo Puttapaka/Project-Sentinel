@@ -13,8 +13,9 @@ const status = () => ({
   items: names.map((name, n) => {
     const state = name === failing ? "Down" : "Up";
     const series = Array.from({ length: 60 }, (_, i) => [now - (59 - i) * 60, 100 + n * 20 + i, "Up"]);
-    series[59] = [now, state === "Down" ? null : 150, state];
-    return { name, state, ms: series[59][1], t: Math.floor(Date.now() / 1000), detail: state === "Down" ? "HTTP 503" : "HTTP 200", url: "https://example.com", series, uptime: 99.5, heat: Array(48).fill("Up"), avg: 150, p95: 200, p99: 240 };
+    series.splice(30, 0, [now - 9000, null, "Gap", now - 1800]);
+    series[60] = [now, state === "Down" ? null : 150, state];
+    return { name, state, ms: series[60][1], t: Math.floor(Date.now() / 1000), detail: state === "Down" ? "HTTP 503" : "HTTP 200", url: "https://example.com", series, uptime: 99.5, heat: Array(48).fill("Up"), avg: 150, p95: 200, p99: 240 };
   }),
   simulation, incidents, tenant: null, lastReports: {}, regions: {},
   settings: { threshold: 3000, cooldown: 5, quietStart: 0, quietEnd: 0, native: false, muted: [] },
@@ -40,16 +41,24 @@ try {
  if (part("flow")) {
   const p = await open();
   await p.locator(".world[data-ready]").waitFor();
-  await heading(p, "Everything is up");
+  await heading(p, "All 10 services are reachable");
   assert.equal(await p.locator(".services button").count(), 10);
   assert.equal(await p.locator(".pins button").count(), 10);
 
-  // Service details, by keyboard
+  // Service details, by keyboard: follows the satellite and returns
   await p.locator(".services button").first().press("Enter");
-  await p.locator(".sheet .chart path").waitFor();
-  await p.locator(".sheet input[type=checkbox]").click();
+  await p.locator(".panel .chart path").waitFor();
+  await p.locator(".panel input[type=checkbox]").click();
+  await p.locator(".stage[data-following=Teams]").waitFor();
+  await p.getByRole("button", { name: "Outlook", exact: true }).click();
+  await p.locator(".stage[data-following=Outlook]").waitFor();
   await p.keyboard.press("Escape");
-  await p.locator(".sheet").waitFor({ state: "hidden" });
+  await p.locator(".services button").first().waitFor();
+  assert.equal(await p.locator(".stage[data-following]").count(), 0);
+  // Satellites are clickable where they are drawn
+  await p.locator(".pins button:not([data-hidden])").first().dispatchEvent("click");
+  await p.locator(".stage[data-following]").waitFor();
+  await p.getByRole("button", { name: "All services" }).click();
   assert(posts.includes("settings"));
 
   // Looking back
@@ -57,6 +66,12 @@ try {
   const slider = p.getByRole("slider", { name: "Look back through checks" });
   await slider.press("ArrowLeft");
   assert.notEqual(await slider.getAttribute("aria-valuetext"), "Live");
+  let gap = false;
+  for (let i = 0; i < 40 && !gap; i++) {
+    await slider.press("ArrowLeft");
+    gap = (await slider.getAttribute("aria-valuetext")).startsWith("Off for");
+  }
+  assert(gap, "The gap in monitoring is not shown");
   await p.getByRole("button", { name: "Go live" }).click();
   assert.equal(await slider.getAttribute("aria-valuetext"), "Live");
 
@@ -73,9 +88,14 @@ try {
   simulation = { Outlook: "Down" };
   await p.getByRole("button", { name: "Start simulation" }).click();
   await heading(p, "Outlook is down");
+  // Its satellite falls to Earth, then returns to orbit
+  const craft = p.locator(".pins [data-service=Outlook]");
+  await craft.and(p.locator("[data-grounded]")).waitFor({ state: "attached", timeout: 15000 });
   simulation = {};
   await p.getByRole("button", { name: "End simulation" }).click();
-  await heading(p, "Everything is up");
+  await heading(p, "All 10 services are reachable");
+
+  await craft.and(p.locator(":not([data-grounded])")).waitFor({ state: "attached" });
 
   // A real failure, its replay, then recovery
   failing = "Teams";
@@ -90,7 +110,7 @@ try {
   failing = "";
   incidents[0].end = now;
   await p.getByRole("button", { name: "Check now" }).click();
-  await heading(p, "Teams is back up");
+  await heading(p, "Teams is reachable again");
   broken = true;
   await p.getByRole("button", { name: "Check now" }).click();
   await heading(p, "Monitor disconnected");
@@ -130,7 +150,7 @@ try {
   });
   await flat.locator("html[data-flat]").waitFor({ state: "attached" });
   await flat.locator(".services button").first().click();
-  await flat.locator(".sheet").waitFor();
+  await flat.locator(".panel .chart").waitFor();
  }
   assert.deepEqual(errors, []);
   console.log("PASS");

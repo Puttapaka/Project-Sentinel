@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ms, when, type Sample } from "./data";
+import { lasted, ms, when, type Sample } from "./data";
 
 /** Response times for one service, with failures marked and readings on hover. */
 export default function Chart({ series, threshold }: { series: Sample[]; threshold: number }) {
@@ -17,7 +17,8 @@ export default function Chart({ series, threshold }: { series: Sample[]; thresho
   return (
     <figure className="chart">
       <figcaption>
-        <b>{now[2] === "Down" ? "Down" : ms(now[1])}</b> {when(now[0])}
+        <b>{now[2] === "Gap" ? "Not monitoring" : now[2] === "Down" ? "Down" : ms(now[1])}</b>{" "}
+        {now[2] === "Gap" ? `for ${lasted(now[3]! - now[0])} from ${when(now[0])}` : when(now[0])}
       </figcaption>
       <svg
         viewBox={`0 0 ${W} ${H}`}
@@ -32,6 +33,7 @@ export default function Chart({ series, threshold }: { series: Sample[]; thresho
       >
         {threshold < top && <line className="limit" x1="0" x2={W} y1={y(threshold)} y2={y(threshold)} />}
         {series.map((s, i) => s[2] === "Down" && <rect key={i} className="fail" x={x(i) - 1.5} width="3" y="0" height={H} />)}
+        {series.map((s, i) => s[2] === "Gap" && <rect key={i} className="gap" x={x(i - 1)} width={x(2)} y="0" height={H} />)}
         <path d={line} />
         {at != null && <line className="cursor" x1={x(at)} x2={x(at)} y1="0" y2={H} />}
       </svg>

@@ -15,6 +15,18 @@ class MonitorTests(unittest.IsolatedAsyncioTestCase):
         m.simulation.clear()
         m.last_alert.clear()
 
+    async def test_condense_keeps_failures_and_gaps(self):
+        rows = [dict(t=i * 60, ms=50, state="Up") for i in range(2000)]
+        rows[777].update(state="Down", ms=None)
+        rows += [dict(t=500000 + i * 60, ms=60, state="Up") for i in range(5)]
+        series = m.condense(rows)
+        self.assertLess(len(series), 520)
+        self.assertEqual([p[2] for p in series].count("Down"), 1)
+        gaps = [p for p in series if p[2] == "Gap"]
+        self.assertEqual(len(gaps), 1)
+        self.assertEqual(gaps[0][3], 500000)
+        self.assertEqual(m.condense([]), [])
+
     @patch.object(m, "notify", new_callable=AsyncMock)
     async def test_recovery(self, alert):
         t = int(time.time()) - 10

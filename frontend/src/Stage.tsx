@@ -11,6 +11,7 @@ type Props = {
   beams: Record<string, Beam>;
   region: string;
   focus: string;
+  follow: string;
   scrub: number | null;
   light: boolean;
   round: number;
@@ -40,6 +41,7 @@ export default function Stage(s: Props) {
   useEffect(() => world?.setRings(s.names, s.ticks, s.states), [world, s.ticks, s.states.join()]);
   useEffect(() => world?.setBeams(s.beams), [world, s.beams, s.light]);
   useEffect(() => world?.setFocus(s.focus), [world, s.focus]);
+  useEffect(() => world?.setFollow(s.follow), [world, s.follow]);
   useEffect(() => world?.setScrub(s.scrub), [world, s.scrub]);
   const seen = useRef(0);
   useEffect(() => {
@@ -49,7 +51,7 @@ export default function Stage(s: Props) {
   return (
     <>
       <canvas ref={canvas} className="world" aria-hidden="true" data-ready={world ? "" : undefined} />
-      <div className="stage" ref={stage} data-page={s.page}>
+      <div className="stage" ref={stage} data-page={s.page} data-following={s.follow || undefined}>
         {/* The panels list the same services and countries, so keyboards skip these */}
         <div className="pins" ref={pins} aria-hidden="true">
           {s.page === "Regions"
@@ -64,6 +66,7 @@ export default function Stage(s: Props) {
                   tabIndex={-1}
                   data-service={n}
                   data-state={s.states[i]}
+                  data-followed={s.follow === n || undefined}
                   data-on={s.focus === n || undefined}
                   onPointerEnter={() => s.onFocus(n)}
                   onPointerLeave={() => s.onFocus("")}

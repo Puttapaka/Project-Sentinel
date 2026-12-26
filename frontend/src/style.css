@@ -1,13 +1,13 @@
 :root {
   --bg: #050608; --ink: #f4f6fa; --quiet: #a2a9b8; --faint: #6d7484;
-  --panel: rgb(15 17 23 / .78); --solid: #12151c; --raise: rgb(255 255 255 / .07); --raise-2: rgb(255 255 255 / .13);
+  --panel: rgb(13 15 20 / .9); --solid: #12151c; --raise: rgb(255 255 255 / .07); --raise-2: rgb(255 255 255 / .13);
   --slow: #ff9a3d; --down: #ff5463; --up: #7df3ff; --none: rgb(255 255 255 / .1);
   --side: 25rem; --edge: 1.75rem;
   color-scheme: dark;
 }
 :root[data-theme="light"] {
   --bg: #e8ecf2; --ink: #0e131c; --quiet: #4b5568; --faint: #6b7589;
-  --panel: rgb(255 255 255 / .8); --solid: #fff; --raise: rgb(14 19 28 / .06); --raise-2: rgb(14 19 28 / .12);
+  --panel: rgb(255 255 255 / .92); --solid: #fff; --raise: rgb(14 19 28 / .06); --raise-2: rgb(14 19 28 / .12);
   --slow: #a84a00; --down: #c4102a; --up: #00707d; --none: rgb(14 19 28 / .1);
   color-scheme: light;
 }
@@ -61,9 +61,10 @@ nav em { font-style: normal; font-weight: 600; color: var(--down); margin-left: 
 @media (min-width: 1101px) { .stage { margin-left: -10rem; } .stage[data-page="Analytics"], .stage[data-page="Incidents"] { margin-left: -10rem; margin-bottom: 3.5rem; } .scrubber { margin-left: -4rem; } }
 
 .status { grid-area: status; z-index: 1; padding-top: 1.25rem; }
-h1 { font-size: 3.5rem; line-height: .98; font-weight: 500; letter-spacing: -.055em; text-wrap: balance; }
+h1 { font-size: 2.75rem; line-height: 1.02; font-weight: 500; letter-spacing: -.055em; text-wrap: balance; }
 [data-mood="down"] h1 { color: var(--down); } [data-mood="slow"] h1 { color: var(--slow); }
 .sub { margin-top: 1rem; color: var(--quiet); font-size: 1rem; max-width: 19rem; }
+.status .line { background: var(--solid); box-shadow: inset 0 0 0 1px var(--raise-2); }
 .actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1.375rem; }
 .app:not([data-page="Overview"]) h1 { font-size: 2rem; letter-spacing: -.04em; line-height: 1.05; }
 .figures { grid-area: figures; z-index: 1; display: grid; gap: 1.125rem; }
@@ -97,12 +98,25 @@ dt { color: var(--quiet); font-size: .875rem; } dd { font-weight: 500; }
 .pins [data-state="Down"] > span { background: var(--down); color: #1b0205; } .pins [data-state="Slow"] > span { background: var(--slow); color: #1e0d00; }
 .pins [data-state="Down"] i, .pins [data-state="Slow"] i { color: inherit; } [data-theme="light"] .pins :is([data-state="Down"], [data-state="Slow"]) > span { color: #fff; }
 .pins button[data-on] { z-index: 2; }
+/* On Overview the satellite itself is the target and its name sits underneath */
+.stage[data-page="Overview"] .pins button::before { content: ""; position: absolute; left: calc(var(--reach, 40px) * -1); top: calc(var(--reach, 40px) * -.6); width: calc(var(--reach, 40px) * 2); height: calc(var(--reach, 40px) * 1.2); border-radius: 50%; pointer-events: auto; cursor: pointer; }
+.stage[data-page="Overview"] .pins button > span { left: 0; right: auto; top: var(--drop, 24px); translate: -50% 0; height: 1.75rem; padding: 0 .75rem; }
+.stage[data-page="Overview"] .pins svg { display: none; }
+.pins [data-hidden]::before { pointer-events: none !important; }
+.pins [data-crowded]:not([data-on]) > span, .pins [data-followed] > span { opacity: 0; pointer-events: none; }
 .pins [data-place] > span { padding: 0 .75rem; }
 .stage:is([data-page="Analytics"], [data-page="Incidents"]) .pins button > span { left: auto; right: .625rem; background: none; padding: 0; font-size: .75rem; height: 1rem; top: -.5rem; color: var(--quiet); }
 .stage:is([data-page="Analytics"], [data-page="Incidents"]) .pins :is(svg, i) { display: none; }
 .stage:is([data-page="Analytics"], [data-page="Incidents"]) .pins [data-on] > span { color: var(--ink); } .stage:is([data-page="Analytics"], [data-page="Incidents"]) .pins [data-state="Down"] > span { color: var(--down); }
 .scrubber { grid-area: figures; grid-column: stage; align-self: end; z-index: 2; display: grid; grid-template-columns: 8.5rem minmax(0, 1fr) auto; align-items: center; gap: .75rem; width: min(100%, 34rem); justify-self: center; padding: 0 .75rem 0 1.125rem; border-radius: 99px; background: var(--panel); }
 
+/* Following a satellite: its panel says everything, so the scene takes the left column */
+.app::before { content: ""; position: absolute; inset: 0 0 auto; height: 7rem; z-index: 2; pointer-events: none; opacity: 0; background: linear-gradient(var(--bg) 25%, transparent); transition: opacity .5s; }
+.app[data-tracked]::before { opacity: .9; }
+.status, .figures { transition: opacity .4s, visibility .4s; }
+.app[data-tracked] :is(.status, .figures) { opacity: 0; visibility: hidden; }
+@media (min-width: 1101px) { .app[data-tracked] .stage { margin-left: -21.5rem; } }
+@media (max-width: 1100px) { .app[data-tracked] :is(.status, .figures) { display: none; } }
 /* Analytics */
 table { width: 100%; border-collapse: collapse; margin-top: .5rem; }
 thead th { font-weight: 400; color: var(--quiet); font-size: .875rem; text-align: right; padding: .25rem 0 .25rem .5rem; } thead th:first-child, tbody th { text-align: left; padding-left: 0; }
@@ -136,17 +150,19 @@ details { margin-top: .5rem; } summary { min-height: 2.75rem; display: flex; ali
 /* Dialogs */
 .overlay { position: fixed; inset: 0; z-index: 8; background: rgb(3 4 7 / .55); animation: dim .2s; }
 @keyframes dim { from { opacity: 0; } }
-.dialog, .sheet { position: fixed; z-index: 9; background: var(--solid); padding: 1.5rem; overflow-y: auto; }
+.dialog { position: fixed; z-index: 9; background: var(--solid); padding: 1.5rem; overflow-y: auto; }
 .dialog { inset: 0; margin: auto; width: min(34rem, calc(100vw - 1.5rem)); height: fit-content; max-height: calc(100dvh - 1.5rem); border-radius: 22px; box-shadow: 0 30px 90px rgb(0 0 0 / .5); animation: rise .22s ease-out; }
 @keyframes rise { from { opacity: 0; transform: translateY(.75rem); } }
-.sheet { inset: .75rem .75rem .75rem auto; width: min(32rem, calc(100vw - 1.5rem)); border-radius: 22px; box-shadow: 0 30px 90px rgb(0 0 0 / .5); animation: slide .3s cubic-bezier(.2, .8, .2, 1); }
-@keyframes slide { from { opacity: 0; transform: translateX(2rem); } }
-.dialog h2, .sheet h2 { display: flex; align-items: center; gap: .75rem; font-size: 1.625rem; letter-spacing: -.035em; } .head > button { margin-right: -.625rem; }
+.dialog h2, .panel .name { display: flex; align-items: center; gap: .75rem; font-size: 1.625rem; letter-spacing: -.035em; } .head > button { margin-right: -.625rem; }
 .verdict { margin: .75rem 0 .5rem; color: var(--quiet); } .verdict b { color: var(--ink); } .verdict[data-state="Down"] b { color: var(--down); } .verdict[data-state="Slow"] b { color: var(--slow); }
-.sheet .pick select { padding-left: 0; }
+.back { display: flex; align-items: center; gap: .5rem; min-height: 2.75rem; padding: 0; color: var(--quiet); } .back:hover { color: var(--ink); }
+.hop { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: .125rem; margin: .25rem -.375rem 1.25rem; }
+.hop button { display: grid; place-items: center; height: 2.75rem; padding: 0; border-radius: 10px; opacity: .55; } .hop svg { width: 1.375rem; height: 1.375rem; }
+.hop button:hover, .hop [aria-pressed="true"] { opacity: 1; background: var(--raise-2); } .hop [data-state="Down"] { opacity: 1; box-shadow: inset 0 0 0 2px var(--down); } .hop [data-state="Slow"] { opacity: 1; box-shadow: inset 0 0 0 2px var(--slow); }
+.panel > .pick select { padding-left: 0; }
 .chart figcaption { color: var(--quiet); margin-bottom: .75rem; } .chart figcaption b { color: var(--ink); font-size: 1.25rem; letter-spacing: -.02em; margin-right: .375rem; }
 .chart svg { display: block; width: 100%; height: 10rem; background: var(--raise); border-radius: 8px; cursor: crosshair; } .chart path { fill: none; stroke: var(--ink); stroke-width: 1.5; vector-effect: non-scaling-stroke; } .chart line { vector-effect: non-scaling-stroke; }
-.limit { stroke: var(--slow); stroke-dasharray: 4 4; } .cursor { stroke: var(--quiet); } .fail { fill: var(--down); opacity: .7; }
+.limit { stroke: var(--slow); stroke-dasharray: 4 4; } .cursor { stroke: var(--quiet); } .fail { fill: var(--down); opacity: .7; } .gap { fill: var(--solid); }
 .ends { display: flex; justify-content: space-between; color: var(--quiet); font-size: .8125rem; margin-top: .375rem; }
 .stats { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: .75rem; margin: 1.25rem 0; } .stats dd { font-size: 1.0625rem; }
 .switch, .field { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 3.25rem; } .field input { width: 7rem; }
@@ -175,6 +191,7 @@ details { margin-top: .5rem; } summary { min-height: 2.75rem; display: flex; ali
 @media (max-width: 560px) {
   .pins button:not([data-on]):not([data-state="Down"]):not([data-state="Slow"]) :is(b, i) { display: none; } .pins button[data-service] > span { padding: 0 .375rem; }
   .stage:is([data-page="Analytics"], [data-page="Incidents"]) .pins { display: none; }
+  .stage[data-page="Overview"] .pins button:not([data-on]):not([data-state="Down"]):not([data-state="Slow"]) > span { display: none; }
   .pins button[data-place] > span { font-size: .8125rem; height: 1.75rem; top: -.875rem; }
   .figures dt { font-size: .8125rem; } .stats { grid-template-columns: 1fr 1fr; } .scrubber { grid-template-columns: 7.5rem minmax(0, 1fr) auto; padding: 0 .5rem 0 .875rem; }
   table { font-size: .8125rem; } thead th { font-size: .75rem; } thead th:nth-child(5), tbody tr:first-child td:nth-of-type(4) { display: none; } nav button { font-size: .875rem; }

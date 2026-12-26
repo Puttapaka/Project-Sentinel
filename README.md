@@ -4,9 +4,9 @@
 
 Track ten Microsoft web endpoints from your own network. Review response times, investigate failures, and compare local results with public probes in eight countries.
 
-![Earth surrounded by ten rings of response-time ticks, with service readings alongside](docs/dashboard.png)
+![Ten service satellites orbiting Earth, with service readings alongside](docs/dashboard.png)
 
-[Analytics](docs/analytics.png) · [Regions](docs/regions.png) · [Mobile](docs/mobile.png) · [Outage](docs/outage-example.png) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+[Following a satellite](docs/satellite.png) · [Analytics](docs/analytics.png) · [Regions](docs/regions.png) · [Mobile](docs/mobile.png) · [Outage](docs/outage-example.png) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
 These previews use sample history.
 
@@ -27,8 +27,11 @@ With Docker and a recent Compose v2 you can instead run `docker compose up --bui
 Every page is a view of one Three.js scene.
 
 - **The planet** is Earth, lit by the sun's current position. On Regions a beam marks each country with a public probe, and taller beams are slower.
-- **The rings** are the ten services, each in its own colour. Every tick is a check, newest at the bright end. Taller ticks are slower, on a square-root scale up to 4 seconds. Ranges with more than 160 checks are grouped, and each tick shows the worst check in its group.
-- **A failure** drains the colour from the healthy rings, so only the problem stays lit. Orange is slow and red is down.
+- **The satellites** are the ten services. They circle Earth at one speed, evenly spaced, each trailing its latest checks.
+- **Choosing a service** anywhere flies the camera to its satellite, which drops to a low orbit so Earth fills the view. Its details open alongside. Press Escape or use the back button to return.
+- **The rings** on Analytics and Incidents are the same services lined up, each in its own colour. Every tick is a check, newest at the bright end. Taller ticks are slower, on a square-root scale up to 4 seconds. Ranges with more than 160 checks are grouped, and each tick shows the worst check in its group. A short run of flat, dim ticks marks any stretch over five minutes when the monitor was off, whatever its length.
+- **When a service goes down**, its satellite falls out of orbit and Earth turns to show the pulsing crash site. When it recovers, it flies back up. Slow services stay in orbit.
+- **A failure** drains the colour from everything healthy, so only the problem stays lit. Orange is slow and red is down.
 
 Drag to look around and double-click to reset the view. The panels carry the same readings as the scene for keyboard and screen reader use, and take over when WebGL isn't available. With reduced motion, views change without animation.
 

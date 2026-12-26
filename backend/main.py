@@ -355,17 +355,27 @@ async def replay(incident_id: int):
     return frames
 
 
+GAP = 300  # Seconds without a check before it counts as not monitoring
+
+
 def condense(history, limit=500):
-    """Shorten long ranges but keep the worst check of each group visible."""
-    count = min(limit, len(history))
+    """Shorten long ranges, keeping each group's worst check and any monitoring gaps."""
+    runs = []
+    for row in history:
+        if not runs or row["t"] - runs[-1][-1]["t"] > GAP:
+            runs.append([])
+        runs[-1].append(row)
     rank = ["Up", "Unknown", "Slow", "Down"].index
-    return [
-        max(
-            history[i * len(history) // count : (i + 1) * len(history) // count],
-            key=lambda r: (rank(r["state"]), r["ms"] or 0),
-        )
-        for i in range(count)
-    ]
+    series = []
+    for run in runs:
+        if series:
+            series.append([series[-1][0], None, "Gap", run[0]["t"]])
+        count = min(len(run), max(1, round(limit * len(run) / len(history))))
+        for i in range(count):
+            group = run[i * len(run) // count : (i + 1) * len(run) // count]
+            worst = max(group, key=lambda r: (rank(r["state"]), r["ms"] or 0))
+            series.append([worst["t"], worst["ms"], worst["state"]])
+    return series
 
 
 @app.get("/api/status")
@@ -391,7 +401,7 @@ async def status(hours: int = 24):
             dict(
                 **latest,
                 url="https://" + services[name],
-                series=[[r["t"], r["ms"], r["state"]] for r in condense(history)],
+                series=condense(history),
                 heat=[
                     min(bucket, key=["Down", "Slow", "Unknown", "Up"].index)
                     if bucket
