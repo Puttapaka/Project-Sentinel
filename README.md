@@ -1,98 +1,227 @@
-# Outage Sentinel 2.0
+<p align="center">
+  <img src="docs/banner.png" alt="Outage Sentinel. Ten service satellites orbiting Earth, each trailing its recent checks.">
+</p>
 
-![Version](https://img.shields.io/badge/version-2.0.0-7555ed) ![Local monitoring](https://img.shields.io/badge/monitor-local-16a886)
+<p align="center">
+  Outage Sentinel checks ten Microsoft services from your own network every minute<br>
+  and shows them as satellites around a live 3D Earth. When one goes down, it falls.
+</p>
 
-Track ten Microsoft web endpoints from your own network. Review response times, investigate failures, and compare local results with public probes in eight countries.
+<p align="center">
+  <a href="#get-started"><b>Get started</b></a> &nbsp;&nbsp;
+  <a href="#take-the-tour"><b>Tour</b></a> &nbsp;&nbsp;
+  <a href="#what-it-can-and-cant-tell-you"><b>What it can tell you</b></a> &nbsp;&nbsp;
+  <a href="#alerts-and-integrations"><b>Alerts</b></a> &nbsp;&nbsp;
+  <a href="CONTRIBUTING.md"><b>Contribute</b></a>
+</p>
 
-![Ten service satellites orbiting Earth, with service readings alongside](docs/dashboard.png)
+## See an outage happen
 
-[Following a satellite](docs/satellite.png) · [Analytics](docs/analytics.png) · [Regions](docs/regions.png) · [Mobile](docs/mobile.png) · [Outage](docs/outage-example.png) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/outage-example.png">
+  <img src="docs/outage.webp" width="100%" alt="The camera flies to the Outlook satellite. Outlook goes down, so the satellite burns through the atmosphere and leaves a pulsing red crash site. It then recovers and flies back to orbit.">
+</picture>
 
-These previews use sample history.
+Try it yourself with **Simulate outage**. Nothing real is affected, and the simulation never enters your history.
 
-## Start locally
+| In the scene | What it means |
+| --- | --- |
+| Satellite in orbit, green light | The service is reachable |
+| Orange satellite | It answered, but slower than your limit |
+| Falling satellite, then a red crash site | It can't be reached, or returned a server error |
+| Flying back up | It has recovered |
+| Everything else loses its colour | Something is wrong, so only the problem stays lit |
+| Blocks trailing a satellite | Its latest checks. Taller is slower |
 
-Install Python 3.9–3.12 with venv, Node.js 24 or 26, npm and curl. Python 3.12 is recommended. On macOS double-click **start-sentinel.command** or run the following from this directory on macOS or Linux.
+## Get started
+
+You need **Python 3.9 to 3.12**, **Node.js 24 or 26**, npm and curl, on macOS or Linux.
 
 ```sh
+git clone https://github.com/Puttapaka/Project-Sentinel.git
+cd Project-Sentinel
 ./run.sh
 ```
 
-The first launch needs internet access to install dependencies and build the UI. Open [the dashboard](http://127.0.0.1:8000). Leave the terminal open for monitoring. Press Ctrl+C to stop. Set PORT to change the port or OPEN_BROWSER=0 to skip auto-opening on macOS.
+The first launch installs what it needs and builds the interface, so it takes a little longer. Then open **http://127.0.0.1:8000**. Keep the terminal open to keep monitoring, and press Ctrl+C to stop.
 
-With Docker and a recent Compose v2 you can instead run `docker compose up --build -d`. Use `docker compose down` to stop. Docker stores history in a named volume and checks from inside the container. Native Mac alerts require the native launcher.
+On a Mac you can double-click `start-sentinel.command` instead.
 
-## The world
-
-Every page is a view of one Three.js scene.
-
-- **The planet** is Earth, lit by the sun's current position. On Regions a beam marks each country with a public probe, and taller beams are slower.
-- **The satellites** are the ten services. They circle Earth at one speed, evenly spaced, each trailing its latest checks.
-- **Choosing a service** anywhere flies the camera to its satellite, which drops to a low orbit so Earth fills the view. Its details open alongside. Press Escape or use the back button to return.
-- **The rings** on Analytics and Incidents are the same services lined up, each in its own colour. Every tick is a check, newest at the bright end. Taller ticks are slower, on a square-root scale up to 4 seconds. Ranges with more than 160 checks are grouped, and each tick shows the worst check in its group. A short run of flat, dim ticks marks any stretch over five minutes when the monitor was off, whatever its length.
-- **When a service goes down**, its satellite falls out of orbit and Earth turns to show the pulsing crash site. When it recovers, it flies back up. Slow services stay in orbit.
-- **A failure** drains the colour from everything healthy, so only the problem stays lit. Orange is slow and red is down.
-
-Drag to look around and double-click to reset the view. The panels carry the same readings as the scene for keyboard and screen reader use, and take over when WebGL isn't available. With reduced motion, views change without animation.
-
-## Explore
-
-- **Overview** lists each service with its latest reading. Choose one for its chart, percentiles, alert switch and recent incidents. The full screen button leaves only the headline and the scene, for a wall display.
-- **Analytics** looks straight down so the rings line up as a chart. Drag the slider to look back; the table shows the readings from that moment. Strips show the worst check in each of 48 periods.
-- **Regions** opens the selected service from eight countries using [Globalping](https://globalping.io/) and compares it with this device.
-- **Incidents** lists what failed, when and for how long. **Replay** plays back every service around the event, from up to three minutes before to 90 seconds after. CSV export includes every record.
-- **Settings** covers the slow threshold, repeat alerts, quiet hours and notifications. **Simulate outage** previews a failure for everyone viewing the monitor until you end it. Real checks, history and alerts carry on.
-
-The first failed check changes the display immediately. A second in a row opens an incident, and a healthy check closes it.
-
-## Interpret the data
-
-FastAPI checks ten public HTTPS URLs concurrently at startup and 60 seconds after each round. Latency measures time to response headers, including connection setup. Successful responses and redirects indicate reachability. A slow response exceeds the configured threshold. A server error or transport failure indicates an unreachable endpoint. HTTP 4xx responses are unknown. If every connection fails, the whole round becomes unknown. Data older than 150 seconds is stale.
-
-Two consecutive samples in the same failing state open an incident. A healthy response closes it. Uptime is the percentage of known samples that were reachable, including slow responses. The dashboard averages service percentages with observations. Empty periods and unknown results are excluded. A new installation has limited history even if the selector says 24 hours. SQLite retains up to 30 days of samples. Incidents and preferences persist separately.
-
-These checks cannot verify authenticated workflows such as sending a Teams message or prove a global outage. Compare the same endpoint across locations and review tenant health before drawing conclusions. The dashboard uses server-sent events with periodic refresh. It needs a running backend, so GitHub Pages alone cannot serve the monitor.
-
-## Public regional measurements
-
-Opening Regions requests one public HTTPS GET per country for the selected service. Only the fixed public endpoint, request options and country codes are submitted. The provider sees the requesting IP address and results can be public. No Microsoft sign-in or tenant credentials are included. Set GLOBALPING_ENABLED=0 in .env and restart to disable this feature.
-
-The server caches each service for 135 seconds. While Regions is visible, the client checks for updates every 15 seconds. Samples expire after 180 seconds. Public quotas are shared by IP, so frequent switching or multiple users can temporarily exhaust them. A failed request does not change the local incident log.
-
-A response or redirect establishes public web reachability from one probe at that instant. The city and network may change. Times include different network paths and measurement methods. A 4xx response is inconclusive, and one failed probe cannot establish a country-wide outage. Expand Private agents to compare fixed locations separately.
-
-## Optional integrations
-
-Copy .env.example to .env and restart after changes. Leave unused values empty.
-
-| Feature | Configuration |
-| --- | --- |
-| Browser | Enable in Settings and grant permission. Keep a dashboard tab open. Browser quiet hours use the device clock. |
-| macOS | Enable native notifications in Settings. Allow notifications for the script host. |
-| Email | Set SMTP_HOST, SMTP_USER, SMTP_PASSWORD and ALERT_TO for SMTP over TLS on port 465. |
-| Teams and webhooks | Set TEAMS_URL or WEBHOOK_URL to an HTTPS receiver accepting a JSON object with a text field. For Teams configure a workflow to post that text to your channel. |
-| Tenant health | Supply GRAPH_TOKEN with access to the Microsoft Graph service health overview API (ServiceHealth.Read.All). Regions lists the returned statuses. Replace expired tokens manually. |
-| Remote checks | Set AGENT_KEY to the same long random secret on the monitor and each trusted agent. |
-
-Server notifications follow the server clock. Per-service mute and quiet hours apply to failures and recovery. Recovery bypasses the failure cooldown. Delivery is best effort.
-
-### Add a remote probe
-
-On a trusted machine in the target region, install backend/requirements.txt in a Python environment and set AGENT_REGION to India, UAE, USA, UK, Germany, Singapore, Australia or Japan. Set AGENT_KEY locally. Keep other integration credentials on the monitor only.
-
-Use a private tunnel. For example, from the monitor machine open a reverse SSH forward to the agent, replacing the example host.
+<details>
+<summary><b>Use Docker instead</b></summary>
+<br>
 
 ```sh
-ssh -N -R 127.0.0.1:18000:127.0.0.1:8000 user@agent-host
+docker compose up --build -d   # start
+docker compose down            # stop
 ```
 
-On the remote host run `python -m backend.agent` from the project root with the environment activated. Remote reports update the latest regional snapshot only. Local measurements drive the main uptime and alerts.
+History is kept in a named volume, and checks run from inside the container. Mac notifications need the normal launcher.
 
-## Troubleshooting
+</details>
 
-- **No measurements** — check connectivity, DNS, firewall and certificate trust from the host running the backend. Inspect the service detail for the response or error.
-- **Port busy** — try `PORT=8001 ./run.sh`.
-- **No 3D scene** — enable WebGL 2 in the browser. The panels work without it.
-- **Development** — the React and TypeScript UI uses Vite, Radix Dialog, TanStack Query, Phosphor icons and Three.js. Land outlines come from world-atlas. Geist is served locally. The previous version remains available at commit 41301b3. Its server.py, static assets and ignored history.json are independent of v2.
+<details>
+<summary><b>Change the port, or stop the browser opening</b></summary>
+<br>
 
-Independent project. Microsoft and its product names belong to their respective owners. Service icons are illustrative.
+```sh
+PORT=8001 ./run.sh
+OPEN_BROWSER=0 ./run.sh
+```
+
+</details>
+
+## Take the tour
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/dashboard.png" alt="Overview with ten satellites around Earth and a list of services">
+      <br><b>Overview</b><br>
+      Every service at a glance. Full screen hides everything but the headline and the scene, ready for a wall display.
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/satellite.png" alt="The camera following the Teams satellite in low orbit, with its details alongside">
+      <br><b>Ride along</b><br>
+      Pick a service to fly to its satellite. Its chart, percentiles, alert switch and incidents open beside it.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/analytics.png" alt="Rings of checks seen from above, with a table of response times">
+      <br><b>Analytics</b><br>
+      The orbits line up into a chart. Drag the slider to see every service at an earlier moment.
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/regions.png" alt="Earth with beams on eight countries and their response times">
+      <br><b>Regions</b><br>
+      Test a service from eight countries to see whether the problem is you or everyone.
+    </td>
+  </tr>
+</table>
+
+**Incidents** lists what failed and for how long, replays each one check by check, and exports to CSV. There are dark and light themes, [it works on phones](docs/mobile.png), and it respects your reduced motion setting. Screenshots use sample data.
+
+**Watching:** Teams, Outlook, Microsoft 365, Entra ID, SharePoint, OneDrive, Azure Portal, Admin Center, Power BI and Defender.
+
+## What it can and can't tell you
+
+Sentinel asks each service's public web address for a response. That catches a lot, but not everything.
+
+| It can tell you | It can't tell you |
+| --- | --- |
+| Whether a service answers from your network | Whether things work after you sign in, like sending a Teams message |
+| How quickly it answers, and how that changes | Whether Microsoft has confirmed an outage, unless you connect [tenant health](#alerts-and-integrations) |
+| Whether eight other countries can reach it now | That a whole country is affected, since each has one probe |
+
+<details>
+<summary><b>How a check becomes an incident</b></summary>
+<br>
+
+```mermaid
+flowchart LR
+    A[Check all ten<br>every minute] --> B{Response?}
+    B -->|Answer or redirect| C[Reachable]
+    B -->|Over your limit| D[Slow]
+    B -->|5xx or no answer| E[Down]
+    B -->|4xx| F[Unknown]
+    D --> G{Same state<br>twice in a row?}
+    E --> G
+    G -->|Yes| H[Open incident<br>and send alerts]
+    H -->|Healthy check| I[Close incident]
+```
+
+- The display changes on the first failed check. An incident needs two in a row.
+- Response time runs until the headers arrive and includes connecting.
+- If every connection fails, the round counts as unknown, because the problem is probably your network.
+- Readings older than 150 seconds are treated as out of date.
+- Uptime counts slow checks as reachable, and leaves out unknown results and times the monitor was off.
+- Up to 30 days of checks are kept in a local SQLite file. Incidents and settings are kept separately.
+
+</details>
+
+<details>
+<summary><b>How to read the rings and trails</b></summary>
+<br>
+
+- Each tick is one check, newest at the bright end. Height uses a square-root scale up to 4 seconds.
+- Ranges with more than 160 checks are grouped, and each tick shows the worst check in its group.
+- A short run of flat, dim ticks marks any stretch over five minutes when the monitor was off, whatever its length.
+- Drag to look around and double-click to reset. Press Escape to leave a satellite.
+- The panels carry the same readings for keyboards and screen readers, and take over if WebGL isn't available.
+
+</details>
+
+<details>
+<summary><b>What Regions sends, and to whom</b></summary>
+<br>
+
+Opening Regions asks [Globalping](https://globalping.io/) to make one public HTTPS request per country for the service you picked. It receives that public address, the request options and the country codes. It also sees your IP address, and results can be public. No Microsoft sign-in or tenant details are included.
+
+Results are cached for 135 seconds and expire after 180. Quotas are shared by IP address, so switching services quickly can use them up for a while. Cities and networks can change between rounds.
+
+To turn this off, set `GLOBALPING_ENABLED=0` in `.env` and restart.
+
+</details>
+
+## Alerts and integrations
+
+Everything here is optional. Browser and Mac notifications are switched on in **Settings**. For the rest, copy `.env.example` to `.env`, fill in what you need and restart.
+
+| Get alerts by | What to set |
+| --- | --- |
+| Browser | Turn on in Settings and allow notifications. Keep a tab open |
+| Mac notification | Turn on in Settings |
+| Email | `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD`, `ALERT_TO` (TLS on port 465) |
+| Teams | `TEAMS_URL`, an HTTPS workflow that posts the `text` field it receives |
+| Webhook | `WEBHOOK_URL`, any HTTPS address that accepts JSON with a `text` field |
+
+| Connect | What to set |
+| --- | --- |
+| Microsoft's official service health | `GRAPH_TOKEN` with `ServiceHealth.Read.All`. Replace it by hand when it expires |
+| Your own probes in other places | `AGENT_KEY`, the same long random secret on the monitor and each agent |
+
+You can mute single services, set quiet hours and choose how often alerts repeat. Quiet hours follow the server's clock, except for browser alerts, which follow your device. Delivery is best effort.
+
+<details>
+<summary><b>Set up a probe on another machine</b></summary>
+<br>
+
+1. On a machine you trust, install `backend/requirements.txt` in a Python environment.
+2. Set `AGENT_KEY`, and set `AGENT_REGION` to India, UAE, USA, UK, Germany, Singapore, Australia or Japan. Keep all other credentials on the monitor.
+3. From the monitor, open a private tunnel, using your own host name:
+
+   ```sh
+   ssh -N -R 127.0.0.1:18000:127.0.0.1:8000 user@agent-host
+   ```
+
+4. On the other machine, run this from the project folder:
+
+   ```sh
+   python -m backend.agent
+   ```
+
+Its readings appear under Private agents on Regions. Uptime and alerts still come from the monitor's own checks.
+
+</details>
+
+> [!IMPORTANT]
+> The dashboard has no login, so keep it on your own machine. See [SECURITY.md](SECURITY.md) before sharing access.
+
+## If something's not working
+
+| Problem | Try this |
+| --- | --- |
+| No readings | Check the internet connection, DNS and firewall on the machine running Sentinel, then open a service to see its error |
+| Port already in use | `PORT=8001 ./run.sh` |
+| No 3D scene | Turn on WebGL 2 in your browser. The panels work without it |
+
+## Under the hood
+
+**Interface:** React, TypeScript, Three.js and Vite. **Monitor:** Python, FastAPI and SQLite. Live updates arrive through server-sent events, so it needs the running monitor and can't be hosted on GitHub Pages alone.
+
+[CONTRIBUTING.md](CONTRIBUTING.md) covers development and tests. The first version is still available at commit `f50973d`.
+
+---
+
+<sub>Outage Sentinel is an independent project. It isn't affiliated with or endorsed by Microsoft. Microsoft and its product names are trademarks of the Microsoft group of companies.</sub>
